@@ -12,6 +12,10 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 namespace passgen {
 
 constexpr const char* LOWERCASE_ALL = "abcdefghijklmnopqrstuvwxyz";
@@ -481,6 +485,11 @@ void wait_for_enter() {
 } // namespace passgen
 
 int main() {
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+#endif
+
     std::ios::sync_with_stdio(true);
 
     passgen::RandomEngine engine;
@@ -529,8 +538,6 @@ int main() {
 
     return 0;
 }
-
-
 
 
 
