@@ -150,11 +150,7 @@ std::string merge_pools(const std::vector<std::string>& pools) {
 std::size_t estimate_alphabet_size(const GeneratorConfig& cfg) {
     if (cfg.pronounceable_mode) {
         std::size_t size = 0;
-        if (cfg.use_lower) {
-            size += std::string(cfg.avoid_ambiguous ? VOWELS_SAFE : VOWELS_LOWER).size();
-            size += std::string(cfg.avoid_ambiguous ? CONSONANTS_SAFE : CONSONANTS_LOWER).size();
-        }
-        if (cfg.use_upper) {
+        if (cfg.use_lower || cfg.use_upper) {
             size += std::string(cfg.avoid_ambiguous ? VOWELS_SAFE : VOWELS_LOWER).size();
             size += std::string(cfg.avoid_ambiguous ? CONSONANTS_SAFE : CONSONANTS_LOWER).size();
         }
@@ -195,12 +191,9 @@ std::string generate_pronounceable(const GeneratorConfig& cfg, RandomEngine& eng
 
     bool use_consonant = true;
     for (std::size_t i = 0; i < word_len; ++i) {
-        char ch = 'a';
-        if (use_consonant) {
-            ch = consonants[engine.index(consonants.size())];
-        } else {
-            ch = vowels[engine.index(vowels.size())];
-        }
+        char ch = use_consonant
+                      ? consonants[engine.index(consonants.size())]
+                      : vowels[engine.index(vowels.size())];
 
         if (cfg.use_upper && (i == 0 || engine.chance(0.20))) {
             ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
@@ -300,7 +293,8 @@ PasswordReport analyze_password(const std::string& password, const GeneratorConf
 
     const std::size_t alphabet = estimate_alphabet_size(cfg);
     if (!password.empty() && alphabet > 1) {
-        report.entropy_bits = static_cast<double>(password.size()) * std::log2(static_cast<double>(alphabet));
+        report.entropy_bits =
+            static_cast<double>(password.size()) * std::log2(static_cast<double>(alphabet));
     }
     report.strength_label = classify_strength(report.entropy_bits, password.size());
     return report;
@@ -312,7 +306,6 @@ bool save_reports_to_file(const std::string& filename, const std::vector<Passwor
         return false;
     }
 
-    // UTF-8 BOM помогает Блокноту и старым редакторам в Windows корректно открыть файл
     const unsigned char utf8_bom[3] = {0xEF, 0xBB, 0xBF};
     out.write(reinterpret_cast<const char*>(utf8_bom), 3);
 
@@ -326,14 +319,10 @@ bool save_reports_to_file(const std::string& filename, const std::vector<Passwor
     return out.good();
 }
 
-void clear_input_line() {
-    std::cin.clear();
-    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-}
-
 int read_int_in_range(const std::string& prompt, int min_val, int max_val, int default_val) {
     while (true) {
-        std::cout << prompt << " [" << min_val << ".." << max_val << ", по умолч. " << default_val << "]: ";
+        std::cout << prompt << " [" << min_val << ".." << max_val
+                  << ", по умолч. " << default_val << "]: ";
         std::string line;
         if (!std::getline(std::cin, line)) {
             return default_val;
@@ -384,8 +373,6 @@ std::string read_filename(const std::string& prompt, const std::string& default_
     return line;
 }
 
-// Печать строки с фиксированной шириной по количеству символов UTF-8 (а не байтов),
-// чтобы кириллица не ломала таблицы/колонки.
 std::size_t utf8_codepoint_count(const std::string& s) {
     std::size_t count = 0;
     for (unsigned char c : s) {
@@ -406,7 +393,8 @@ void print_padded_utf8(const std::string& s, std::size_t width) {
 
 void print_config_summary(const GeneratorConfig& cfg) {
     std::cout << "\n--- Текущие настройки ---\n";
-    std::cout << "Режим:                " << (cfg.pronounceable_mode ? "Читаемый (слоги)" : "Стандартный") << "\n";
+    std::cout << "Режим:                "
+              << (cfg.pronounceable_mode ? "Читаемый (слоги)" : "Стандартный") << "\n";
     std::cout << "Длина пароля:         " << cfg.length << "\n";
     std::cout << "Количество:           " << cfg.count << "\n";
     std::cout << "Строчные буквы (a-z): " << (cfg.use_lower ? "да" : "нет") << "\n";
@@ -414,20 +402,24 @@ void print_config_summary(const GeneratorConfig& cfg) {
     std::cout << "Цифры (0-9):          " << (cfg.use_digits ? "да" : "нет") << "\n";
     std::cout << "Спецсимволы:          " << (cfg.use_special ? "да" : "нет") << "\n";
     std::cout << "Без похожих символов: " << (cfg.avoid_ambiguous ? "да" : "нет") << "\n";
-    std::cout << "Сохранять в файл:     " << (cfg.save_to_file ? cfg.output_filename : "нет") << "\n";
+    std::cout << "Сохранять в файл:     "
+              << (cfg.save_to_file ? cfg.output_filename : "нет") << "\n";
     std::cout << "-------------------------\n\n";
 }
 
 void configure_interactive(GeneratorConfig& cfg) {
     std::cout << "\n=== Настройка генератора обычных паролей ===\n";
-    cfg.length = static_cast<std::size_t>(read_int_in_range("Длина пароля", 4, 128, static_cast<int>(cfg.length)));
+    cfg.length = static_cast<std::size_t>(
+        read_int_in_range("Длина пароля", 4, 128, static_cast<int>(cfg.length)));
     cfg.count = read_int_in_range("Сколько паролей сгенерировать", 1, 100, cfg.count);
-    cfg.pronounceable_mode = read_yes_no("Использовать читаемый слоговой режим", cfg.pronounceable_mode);
+    cfg.pronounceable_mode =
+        read_yes_no("Использовать читаемый слоговой режим", cfg.pronounceable_mode);
     cfg.use_lower = read_yes_no("Включить строчные буквы", cfg.use_lower);
     cfg.use_upper = read_yes_no("Включить прописные буквы", cfg.use_upper);
     cfg.use_digits = read_yes_no("Включить цифры", cfg.use_digits);
     cfg.use_special = read_yes_no("Включить базовые спецсимволы", cfg.use_special);
-    cfg.avoid_ambiguous = read_yes_no("Исключить похожие символы (0/O, 1/l/I)", cfg.avoid_ambiguous);
+    cfg.avoid_ambiguous =
+        read_yes_no("Исключить похожие символы (0/O, 1/l/I)", cfg.avoid_ambiguous);
 
     if (!cfg.pronounceable_mode) {
         cfg.require_each_selected_type = read_yes_no(
@@ -460,6 +452,45 @@ void run_generation(const GeneratorConfig& cfg, RandomEngine& engine) {
     std::cout << "\n=== Результат генерации ===\n";
     for (std::size_t i = 0; i < reports.size(); ++i) {
         const auto& r = reports[i];
-        std::cout << std::setw(2) << (i + 1
+        std::cout << std::setw(2) << (i + 1) << ". ";
+        print_padded_utf8(r.password, pwd_col_width);
+        std::cout << "  ";
+        print_padded_utf8(r.strength_label, 14);
+        std::cout << "  ~" << std::fixed << std::setprecision(1) << r.entropy_bits << " бит\n";
+    }
 
+    if (cfg.save_to_file) {
+        if (save_reports_to_file(cfg.output_filename, reports)) {
+            std::cout << "\nСохранено в файл: " << cfg.output_filename << "\n";
+        } else {
+            std::cout << "\nОшибка: не удалось сохранить файл " << cfg.output_filename << "\n";
+        }
+    }
+}
 
+} // namespace passgen
+
+int main() {
+    passgen::init_console_encoding();
+
+    passgen::GeneratorConfig cfg;
+    passgen::RandomEngine engine;
+
+    while (true) {
+        passgen::print_config_summary(cfg);
+        std::cout << "1. Сгенерировать пароли\n"
+                  << "2. Изменить настройки\n"
+                  << "0. Выход\n";
+        const int choice = passgen::read_int_in_range("Выберите действие", 0, 2, 1);
+
+        if (choice == 0) {
+            break;
+        }
+        if (choice == 2) {
+            passgen::configure_interactive(cfg);
+        }
+        passgen::run_generation(cfg, engine);
+    }
+
+    return 0;
+}
