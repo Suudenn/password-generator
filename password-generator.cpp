@@ -468,12 +468,14 @@ void apply_standard_account_preset(GeneratorConfig& cfg) {
     cfg.require_each_selected_type = true;
 }
 
-// Новая функция для паузы
 void wait_for_enter() {
+    if (!std::cin.good()) {
+        std::cin.clear();
+        return;
+    }
     std::cout << "\nНажмите Enter, чтобы вернуться в меню...";
-    // Очищаем поток ввода от лишних символов
-    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-    std::cin.get();
+    std::string dummy;
+    std::getline(std::cin, dummy);
 }
 
 } // namespace passgen
